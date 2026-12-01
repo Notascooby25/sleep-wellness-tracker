@@ -4,8 +4,8 @@
   import { getJson, postJson } from '$lib/api';
   import type { GarminLatestWrap, MoodEntry } from '$lib/types';
 
-  type SleepLatest = { date: string; total_sleep_minutes?: number; sleep_score?: number; };
-  type BatteryLatest = { date: string; morning_value?: number; end_of_day_value?: number; };
+  type SleepLatest = { date: string; total_sleep_minutes?: number; sleep_score?: number; body_battery_wakeup?: number | null; };
+  type BatteryLatest = { date: string; morning_value?: number | null; end_of_day_value?: number | null; };
   type HrvLatest = { date: string; weekly_avg?: number; baseline_low?: number; baseline_high?: number; };
   type StressLatest = { date: string; overall_stress_level?: number; };
 
@@ -296,8 +296,8 @@
       {#if latestSleep}
         <span class="snap-pill">Sleep {fmtMinutes(latestSleep.total_sleep_minutes)} · {latestSleep.sleep_score ?? '-'}/100</span>
       {/if}
-      {#if latestBattery}
-        <span class="snap-pill">Body Battery AM {latestBattery.morning_value ?? '-'}</span>
+      {#if (latestBattery?.morning_value ?? latestSleep?.body_battery_wakeup) != null}
+        <span class="snap-pill">Body Battery AM {latestBattery?.morning_value ?? latestSleep?.body_battery_wakeup}</span>
       {/if}
       {#if latestHrv}
         <span class="snap-pill">HRV {latestHrv.weekly_avg ?? '-'}ms</span>
