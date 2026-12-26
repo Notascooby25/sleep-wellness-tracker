@@ -2,7 +2,7 @@
 - **What it is and who uses it:** a personal sleep, mood and wellness tracker for the owner.
 - **GitHub:** public. **Real data:** on the production server only, never in this repo.
 - **How it goes live:** merging to `main` builds images and Watchtower updates production. **Master copy:** GitHub.
-- **Preview:** `scripts/preview.sh`. **Process:** full (`safe-change` skill).
+- **Preview:** `scripts/preview.sh`. **Process:** `safe-change` skill (use its start-of-task depth prompt: Quick / Standard / Full; remind to start a fresh chat after a task/PR or ~12+ tool-heavy turns).
 
 # How to Work on This Repo
 - Every time you have an issue, bug, or update to make: Follow `agents/planner_agent.md` to plan it and wait for the user's approval, then follow `agents/implementation_agent.md` to implement it.
@@ -11,6 +11,7 @@
 
 # Version Control Rules
 - Follow the shared `safe-change` skill for every change. Commit and push to a working branch by explicit path, never to `main`. The owner merges, or gives the go-ahead for that specific merge. Never use `[skip ci]` in a pull request, because required checks would then wait forever. Docs-only merges don't redeploy.
+- **Review & CI depth:** Use `differential-review` Quick Triage and targeted checks for Quick/Standard or low-risk changes (UI, copy, styling, docs); reserve full `differential-review` reports and full CI runs for Full `safe-change` or high-risk changes (auth, stored data, money, imports).
 - **CRITICAL:** Before any commit or push, you MUST verify the changes run successfully locally. Backend tests need a real Postgres: start a throwaway one, then run `cd backend && TEST_DATABASE_URL=<url> pytest tests -q`. Do NOT push untested backend code.
 - **Preview:** `scripts/preview.sh up` runs a private copy of the branch with a copy of live data (`--phone` opens it to home Wi-Fi); `scripts/preview.sh down` stops it and deletes the copy.
 
