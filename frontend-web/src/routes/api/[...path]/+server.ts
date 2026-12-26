@@ -75,6 +75,10 @@ const proxy: RequestHandler = async ({ request, url, fetch, getClientAddress }) 
     } catch {
       // getClientAddress may throw in non-socket test contexts
     }
+    const forwardedProto = request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '');
+    if (forwardedProto) {
+      outgoingHeaders['x-forwarded-proto'] = forwardedProto;
+    }
 
     const uploadFilename = normalizeUploadFilename(request.headers.get('x-upload-filename'));
 

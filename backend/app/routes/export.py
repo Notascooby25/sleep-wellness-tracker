@@ -611,6 +611,11 @@ def export_csv(
                 target["Mood Notes"] = " | ".join(grouped_notes.get(mood_date, []))
             target["Mood Entries"] = grouped_entries[mood_date]
 
+    def _sanitize_csv_cell(value: object) -> object:
+        if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return f"'{value}"
+        return value
+
     header = ["Date", *column_order]
 
     output = io.StringIO()
@@ -619,11 +624,11 @@ def export_csv(
 
     if use_mood_entry_rows:
         for row in mood_entry_rows:
-            writer.writerow({column: row.get(column) for column in header})
+            writer.writerow({column: _sanitize_csv_cell(row.get(column)) for column in header})
     else:
         for date_key in sorted(by_date.keys()):
             row = by_date[date_key]
-            writer.writerow({column: row.get(column) for column in header})
+            writer.writerow({column: _sanitize_csv_cell(row.get(column)) for column in header})
 
     csv_payload = output.getvalue()
     output.close()
