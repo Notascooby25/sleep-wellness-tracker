@@ -45,12 +45,12 @@ services:
       dockerfile: Dockerfile
     image: ghcr.io/notascooby25/sleep-wellness-tracker-frontend-web:latest
     container_name: sleep_frontend_web
-    env_file: .env
     environment:
       - API_BASE=http://backend:8000
       - API_BASE_FALLBACKS=${API_BASE_FALLBACKS:-}
       - BODY_SIZE_LIMIT=15M
       - ORIGIN=${ORIGIN:-}
+      - TRUSTED_ORIGINS=${TRUSTED_ORIGINS:-}
     depends_on:
       - backend
     ports:

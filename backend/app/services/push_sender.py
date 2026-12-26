@@ -5,6 +5,7 @@ import os
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..schemas import validate_push_endpoint
 
 logger = logging.getLogger("app.push_sender")
 
@@ -20,6 +21,7 @@ def _send_single_push_raw(subscription: models.PushSubscription, payload: str) -
     """Returns True if successful, False if stale (should be pruned). Raises exception on other errors."""
     from pywebpush import webpush, WebPushException
 
+    validate_push_endpoint(subscription.endpoint)
     subscription_info = {
         "endpoint": subscription.endpoint,
         "keys": {"p256dh": subscription.p256dh_key, "auth": subscription.auth_key},

@@ -1,4 +1,7 @@
-from pydantic import BaseModel, Field
+import ipaddress
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Literal, Optional, Union
 from datetime import datetime, date
 from decimal import Decimal
@@ -37,13 +40,13 @@ class MoodBase(BaseModel):
 
 
 class MoodCreate(MoodBase):
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
 class MoodUpdate(MoodBase):
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
 class MoodRead(MoodBase):
@@ -131,6 +134,44 @@ class ActivityResponse(ActivityBase):
 # PUSH NOTIFICATION SCHEMAS
 # -------------------------
 
+_ALLOWED_PUSH_EXACT_HOSTS = {
+    "fcm.googleapis.com",
+    "android.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "updates-autopush.stage.mozaws.net",
+    "updates-autopush.dev.mozaws.net",
+}
+_ALLOWED_PUSH_SUFFIX_HOSTS = (
+    "push.apple.com",
+    "notify.windows.com",
+    "push.services.mozilla.com",
+)
+
+
+def validate_push_endpoint(endpoint: str) -> str:
+    cleaned = (endpoint or "").strip()
+    if not cleaned or len(cleaned) > 2048:
+        raise ValueError("Invalid push endpoint URL")
+    parsed = urlsplit(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise ValueError("Push endpoint must be an HTTPS URL")
+    if parsed.username or parsed.password:
+        raise ValueError("Push endpoint must not include credentials")
+    host = parsed.hostname.lower().rstrip(".")
+    try:
+        ipaddress.ip_address(host)
+        raise ValueError("Push endpoint must use a hostname, not an IP address")
+    except ValueError as exc:
+        if "IP address" in str(exc):
+            raise
+    is_allowed = host in _ALLOWED_PUSH_EXACT_HOSTS or any(
+        host == suffix or host.endswith(f".{suffix}") for suffix in _ALLOWED_PUSH_SUFFIX_HOSTS
+    )
+    if not is_allowed:
+        raise ValueError("Push endpoint host is not an allowed Web Push service")
+    return cleaned
+
+
 class PushSubscriptionKeys(BaseModel):
     p256dh: str
     auth: str
@@ -140,6 +181,11 @@ class PushSubscriptionCreate(BaseModel):
     endpoint: str
     keys: PushSubscriptionKeys
     device_label: Optional[str] = None
+
+    @field_validator("endpoint")
+    @classmethod
+    def _check_endpoint(cls, value: str) -> str:
+        return validate_push_endpoint(value)
 
 
 class PushSubscriptionResponse(BaseModel):

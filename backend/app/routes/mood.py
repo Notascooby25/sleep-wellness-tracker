@@ -79,6 +79,31 @@ def _delete_mood_image_file(image_url: str | None) -> None:
         path.unlink()
 
 
+def _matches_image_magic(extension: str, header: bytes) -> bool:
+    if extension == ".jpg":
+        return header.startswith(b"\xff\xd8\xff")
+    if extension == ".png":
+        return header.startswith(b"\x89PNG\r\n\x1a\n")
+    if extension == ".webp":
+        return len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+    if extension in {".heic", ".heif"}:
+        return (
+            len(header) >= 12
+            and header[4:8] == b"ftyp"
+            and header[8:12] in {b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"}
+        )
+    return False
+
+
+def _validate_submitted_image_urls(image_urls: list[str]) -> None:
+    for url in image_urls:
+        if not url.startswith(IMAGE_URL_PREFIX):
+            raise HTTPException(status_code=400, detail="Invalid image URL.")
+        image_name = url[len(IMAGE_URL_PREFIX):]
+        if not image_name or not SAFE_IMAGE_NAME_RE.fullmatch(image_name):
+            raise HTTPException(status_code=400, detail="Invalid image URL.")
+
+
 def _normalize_image_urls(
     image_url: str | None = None,
     image_urls: list[str] | None = None,
@@ -173,18 +198,28 @@ async def upload_mood_image(file: UploadFile = File(...)):
     target = MOOD_IMAGE_DIR / image_name
 
     total_size = 0
+    checked_magic = False
     try:
         with target.open("wb") as output:
             while True:
                 chunk = await file.read(CHUNK_SIZE_BYTES)
                 if not chunk:
                     break
+                if not checked_magic:
+                    checked_magic = True
+                    if not _matches_image_magic(extension, chunk[:16]):
+                        output.close()
+                        target.unlink(missing_ok=True)
+                        raise HTTPException(status_code=400, detail="File contents do not match the declared image type.")
                 total_size += len(chunk)
                 if total_size > MAX_IMAGE_SIZE_BYTES:
                     output.close()
                     target.unlink(missing_ok=True)
                     raise HTTPException(status_code=413, detail="Image too large. Max size is 10 MB.")
                 output.write(chunk)
+        if not checked_magic:
+            target.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="Empty image upload.")
     finally:
         await file.close()
 
@@ -206,7 +241,7 @@ def get_mood_image(image_name: str):
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
 
-    return FileResponse(target)
+    return FileResponse(target, headers={"X-Content-Type-Options": "nosniff"})
 
 @router.get("", response_model=List[schemas.MoodRead])
 def list_mood_entries(
@@ -298,6 +333,7 @@ def _remember_where_you_were(db: Session, logged_at, latitude, longitude) -> Non
 @router.post("", response_model=schemas.MoodRead)
 def create_mood_entry(payload: schemas.MoodCreate, db: Session = Depends(get_db)):
     image_urls = _normalize_image_urls(payload.image_url, payload.image_urls)
+    _validate_submitted_image_urls(image_urls)
     
     weather_data = None
     if payload.latitude is not None and payload.longitude is not None:
@@ -348,6 +384,7 @@ def update_mood_entry(entry_id: int, payload: schemas.MoodUpdate, db: Session = 
 
     previous_image_urls = set(_get_mood_image_urls(m))
     image_urls = _normalize_image_urls(payload.image_url, payload.image_urls)
+    _validate_submitted_image_urls(image_urls)
     m.mood_score = payload.mood_score
     m.notes = payload.notes
     m.image_url = _primary_image_url(image_urls)

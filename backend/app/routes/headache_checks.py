@@ -3,7 +3,7 @@
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models
@@ -22,8 +22,8 @@ class HeadacheCheckIn(BaseModel):
     had_headache: bool
     onset: str | None = None
     # Where the phone was when answering; only used when answering for today.
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 def _serialize(check_date: dt.date, check: models.HeadacheCheck | None, logged: list[str]) -> dict:
